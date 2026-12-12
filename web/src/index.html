@@ -1,0 +1,605 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<title>连连看3 · 忠实复刻版</title>
+<!-- 标签页图标：原版 Kawai.EXE 的 kawai.ico（只有 32×32），构建期由 build_web.py 换成 PNG data URI -->
+__FAVICON__
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+__CSS98__
+</style>
+<style>
+  :root {
+    /* 对齐 98.css 的 silver，避免标题栏与菜单栏两种灰并排 */
+    --win-face: #c0c0c0;
+    --win-light: #ffffff;
+    --win-shadow: #808080;
+    --win-dark: #404040;
+    --win-title: #000080;
+    /* UI 字体栈：Win 上 12px 宋体走字体自带的**内嵌点阵**，才有原版那种硬边字。
+       非 Windows 没有这份点阵；字号过了 16px 点阵也不覆盖（宋体点阵只到 16px），会掉回
+       又细又糊的矢量轮廓。所以由 ui.js 的 applyUiFont() 给 <html> 挂 .font-sans，
+       换成微软雅黑优先的无衬线栈。这里只放两套栈，判定不在 CSS 里做 */
+    --font-ui: "SimSun", "宋体", Tahoma, sans-serif;
+  }
+  /* 无衬线快餐：微软雅黑优先，其后是 macOS / Linux 的常见中文无衬线 */
+  html.font-sans {
+    --font-ui: "Microsoft YaHei", "微软雅黑", "PingFang SC", "Hiragino Sans GB",
+               "Noto Sans CJK SC", "Source Han Sans SC", "WenQuanYi Micro Hei", sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; height: 100%;
+    /* Win98 默认桌面（设置 → 显示 → 背景：Teal）的青绿底色，让窗口外的留白像真的贴在桌面上 */
+    background: #008080;
+    font-family: var(--font-ui);
+    overflow: hidden;
+    /* 全局禁用文字选择：拖拽棋盘时不会把标题栏/菜单文字带出一片高亮 */
+    -webkit-user-select: none; -moz-user-select: none; user-select: none;
+    -webkit-touch-callout: none;   /* 移动端长按不弹"拷贝/查找"浮层 */
+  }
+  /* 唯一例外：玩家名输入框要能选中、拖动选取，否则改不了已输入的字 */
+  input, textarea, [contenteditable] {
+    -webkit-user-select: text; -moz-user-select: text; user-select: text;
+  }
+  #wrap {
+    display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100%;
+  }
+  /* 装不下但**不缩小**的档（高缩放 / 窄窗，见 ui.js 的 fit()）：窗口保持 1x 原尺寸，页面改成可滚动。
+     flex 居中在内容比容器大时会把上沿、左沿裁掉（经典 overflow 陷阱），所以 pan 下改成从头排、
+     容器随内容长高；html/body 原来的 overflow:hidden 也要放开，否则滚不动。 */
+  html.pan { overflow: auto; }
+  html.pan body { overflow: visible; height: auto; }
+  html.pan #wrap { height: auto; min-height: 100vh; justify-content: flex-start; align-items: flex-start; }
+  #app {
+    /* 外框立体边（inset 2px 白/灰 + 1px 灰白/近黑）与 padding:3px 都由 98.css 的 .window 提供，
+       不要再覆盖 padding：内容与边框的间距与库保持默认一致 */
+    transform-origin: center center;
+    /* 拖窗的位移记在 relative 的 left/top 上，和下面 fit() 的 scale 分开算 */
+    position: relative;
+    /* 与说明档窗口互压：谁在前台谁在上面（值由 ui.js 的 syncFocus 写，见 Win32 的窗口叠放）。
+       **必须挂在 #app 上，不能挂整屏大的 #wrap**：没有背景的盒子照样吃指针事件，
+       #wrap 一旦压在上面，说明档窗上的点击会被它全吃掉（2026-12-11 实测的坑） */
+    z-index: 50;
+    /* 98.css 的 .window 会把字体改成 Arial 并关掉抗锯齿，这里还原成宋体字号栈 */
+    font-family: var(--font-ui);
+    font-size: 12px;
+    -webkit-font-smoothing: auto;
+  }
+  /* 标题栏按 Win98 实测口径推翻 98.css 的 20px 版式（渐变仍由 .title-bar 提供）：
+     蓝条连自身 padding 一起 18px 高，正好容下 16×16 的窗体图标（上下各 1px），
+     ✕ 是 16×14，贴最右，距上/右/下各 2px。横向只留 2px：图标贴左、✕ 贴右。 */
+  /* #helpWin（说明档窗口）与主窗共用同一套标题栏 / ✕，所以选择器一律带上它 */
+  #app .title-bar, #helpWin .title-bar { height: 18px; padding: 0 2px; cursor: default; align-items: center; }
+  /* 98.css 给标题文字留了 24px 右边距，是按三按钮窗口算的；单 ✕ 窗口不需要，只防撞 */
+  #app .title-bar-text, #helpWin .title-bar-text {
+    font: bold 12px var(--font-ui); letter-spacing: 0;
+    display: flex; align-items: center; height: 18px;
+    margin-right: 6px; white-space: nowrap; overflow: hidden;
+  }
+  #app .title-bar-text .ico, #helpWin .title-bar-text .ico { width: 16px; height: 16px; margin-right: 3px; -webkit-user-drag: none; }
+  /* 非激活标题栏：98.css 已给 .title-bar.inactive 灰渐变（#808080 → #B5B5B5），
+     这里只补标题文字色 —— Win98 的 InactiveTitleText 是 #C0C0C0 */
+  #app .title-bar.inactive .title-bar-text,
+  #helpWin .title-bar.inactive .title-bar-text,
+  .dlg .title-bar.inactive .title-bar-text { color: #c0c0c0; }
+  #app .title-bar-controls, #helpWin .title-bar-controls { height: 18px; align-items: center; }
+  /* 98.css 的标题栏按钮自带立体框，会被上面全局 button 规则的 border 再套一圈挤坏，这里还原；
+     宽高写死 16×14，盒子模型由 18px 的标题栏垂直居中给出上下各 2px */
+  #app .title-bar-controls button,
+  #helpWin .title-bar-controls button {
+    border: none; padding: 0; margin: 0; flex: none;
+    width: 16px; height: 14px; min-width: 16px; min-height: 14px;
+    background-color: var(--win-face);
+  }
+  /* ===== 按下态：浮雕凹陷 + 内容右下移 1px（Win98 口径，98.css 漏了这一半）=====
+     标题栏控制按钮按住时，浮雕框原地翻成凹陷、**里面的图标再整体挪一格**（USER32 画 DFCS_PUSHED
+     就是把内容原点 +1,+1，框还是原来那 16×14 的格子）。98.css 只反转了 box-shadow，内容不动。
+     按下态一律由 **.press 类**驱动（ui.js 的 pressState()），不用 :active ——
+     Win98 的按钮是这样：按住下沉 → **指针拖出去就弹回凸起** → 拖回来又按下去 → 在外面松手什么都不做；
+     而 Chrome 的 :active 在指针离开后不会撤销，光靠它做不出「拖出去弹回」。
+     所以 :active 全部让位：下面两条把 98.css 挂在 :active 上的凹陷按回凸起 */
+  :is(#app, #helpWin) button:active,
+  :is(#app, #helpWin) button.press {
+    box-shadow: inset -1px -1px #fff, inset 1px 1px #0a0a0a, inset -2px -2px #dfdfdf, inset 2px 2px grey;
+  }
+  :is(#app, #helpWin) button:active:not(.press) {
+    box-shadow: inset -1px -1px #0a0a0a, inset 1px 1px #fff, inset -2px -2px grey, inset 2px 2px #dfdfdf;
+  }
+  /* 图标是按钮自己的 background-image，逐枚把 position 各加 1px
+     （原值见 src/98.css 的 .title-bar-controls button[aria-label=…] 那几条，两处都改才对） */
+  .title-bar-controls button[aria-label=Minimize].press { background-position: bottom 2px left 5px; }
+  .title-bar-controls button[aria-label=Maximize].press,
+  .title-bar-controls button[aria-label=Restore].press  { background-position: top 3px left 4px; }
+  .title-bar-controls button[aria-label=Help].press     { background-position: top 3px left 6px; }
+  .title-bar-controls button[aria-label=Close].press    { background-position: top 4px left 5px; }
+  /* 对话框的按钮同理：文字要挪，但 98.css 那套偏移（color:transparent + text-shadow:1px 1px）
+     在本项目已经换成了实心黑（见下面 .dlg .dlg-btns button 那条，text-shadow 会发虚），
+     所以文字包一层 .lbl，按住时用 relative 的整数像素偏移。
+     **别换成 transform**：位移会给文字另建一个合成层，12px 宋体丢掉次像素抗锯齿，按下那一瞬反而糊 */
+  /* 普通按钮（对话框里的 確定 / 取消 / 清除记录 / 关闭；标题栏控制钮没有 .lbl，不参与）
+     文字在 23px 按钮里居中时看着偏低一格，整体上移 1px */
+  button > .lbl { display: inline-block; position: relative; top: -1px; }
+  /* 按下态在「上移 1px」的基础上再右下挪一格：left +1、top 回到 0（净效果仍是 +1,+1） */
+  button:not(:disabled).press > .lbl { left: 1px; top: 0; }
+
+  /* 菜单栏：本体不加浮雕边框，也不画底部分隔线（与菜单下方的画布直接相接） */
+  #menubar {
+    display: flex; background: var(--win-face);
+    font-size: 12px; user-select: none; position: relative; z-index: 20;
+  }
+  /* 菜单项左右内边距 6px（2026-12-11 按原版截图收窄，原来 9px 显得太松）；
+     上下仍是 3px，项高 20px 不变，菜单栏总高也就不变。
+     line-height 写死 14px：宋体 12px 的自然行高正好是 14，写不写都一样；
+     换成无衬线（非 Windows / 放大后，见 applyUiFont）时微软雅黑的自然行高是 16，
+     不钉住菜单栏会从 20px 长到 22px，整个窗口跟着高 2px */
+  #menubar > div { padding: 3px 6px; line-height: 14px; cursor: default; position: relative; }
+  /* 悬停 / 展开 / 键盘选中：不用蓝底，改成 1px 浮雕立体边，背景保持 transparent。
+     几何：**竖直方向各留 1px 边距、水平方向贴满**（`inset: 1px 0`）——
+     原版的浮雕上下离菜单栏各 1px，而左右与相邻项共用同一条边界（项框之间没有 margin），
+     看上去连成一条；早先四边都内缩 1px，两块浮雕之间就露出 2px 窗口灰（2026-12-11 用户报）。
+     叠放：**右下的深色边压在左上的亮边上**（`box-shadow` 里先写的在上层），
+     所以右上、左下两个交叉角取深色 —— Win98 就是这样（用户 2026-12-11 指出）。 */
+  #menubar > div:hover::before,
+  #menubar > div.open::before {
+    content: ""; position: absolute; inset: 1px 0; pointer-events: none;
+    box-shadow: inset -1px -1px grey, inset 1px 1px #fff;
+  }
+  /* 按下（菜单已展开）：浮雕反向成凹陷，内容整体右下移 1px。
+     位移靠 padding 四边互补（3/6 → 上4 右5 下2 左7），总宽高不变 → 项本身和下拉都不挪位置）。
+     凹陷时是亮边在右下，所以叠放顺序反过来，让亮边压住左上那两条深边 */
+  #menubar > div.open {
+    padding: 4px 5px 2px 7px;
+    box-shadow: none;
+  }
+  #menubar > div.open::before {
+    box-shadow: inset -1px -1px #fff, inset 1px 1px grey;
+  }
+  /* 键盘焦点：Alt / ←→ 选到某一栏时套同一圈 1px 浮雕（展开时是 .open 的按下态，不再叠） */
+  #menubar > div.kbsel:not(.open)::before {
+    content: ""; position: absolute; inset: 1px 0; pointer-events: none;
+    box-shadow: inset -1px -1px grey, inset 1px 1px #fff;
+  }
+  /* 键盘选中的菜单项与鼠标悬停同一套配色（禁用项不参与、不会被选中）；
+     子菜单展开时父项也留着这份选中态（由 kbPaint 把祖先链一起挂上） */
+  .dropdown .item.kbsel, #sysmenu .item.kbsel { background: #000080; color: #fff; }
+  /* 访问键（下划线字母）：始终显示，菜单栏 / 下拉 / 系统菜单一律 */
+  #app .ak { text-decoration: underline; }
+  .dropdown {
+    display: none; position: absolute; left: 0; top: 100%;
+    min-width: 168px; background: var(--win-face);
+    /* 和窗口同样的浮雕边框：98.css .window 的四层 inset，另加外部投影。
+       padding 3px 与 .window 一致；去掉原来的 1px border 后总尺寸不变（6px = 2px border + 4px padding） */
+    padding: 3px; color: #000; z-index: 30;
+    box-shadow:
+      inset -1px -1px #0a0a0a, inset 1px 1px #dfdfdf,
+      inset -2px -2px grey, inset 2px 2px #fff,
+      2px 2px 3px rgba(0,0,0,.35);
+  }
+  #menubar > div.open .dropdown { display: block; }
+  /* 菜单项是两列：左边标签（贴 padding-left 的图标槽），右边快捷键独立成列、右对齐。
+     右边距 = padding-right 17 + 面板 padding 3 = 20px：从菜单外沿到快捷键列（没有快捷键的行
+     就是到正文列）留 20px。**这段留白只能加在 item 上**，加在面板上会把 item 挤窄、
+     连带把子菜单箭头（::after，right:6px 相对 item）一起挪了 */
+  .dropdown .item, #sysmenu .item {
+    padding: 3px 17px 3px 20px; line-height: 14px; white-space: nowrap; position: relative;
+    display: flex; justify-content: space-between; gap: 18px;
+  }
+  .dropdown .item .accel, #sysmenu .item .accel { text-align: right; }
+  /* Win32 的默认项（系统菜单的「关闭」）用粗体标出来 */
+  .dropdown .item.bold > .lbl, #sysmenu .item.bold > .lbl { font-weight: bold; }
+  .dropdown .item:hover, #sysmenu .item:hover { background: #000080; color: #fff; }
+  /* 禁用项：照 Win98 的做法 #808080 + 1px 白色浮雕阴影。原来只有 #808080，
+     12px 宋体抗锯齿后发闷，跟启用项的纯黑几乎分不出来 */
+  .dropdown .item.disabled, #sysmenu .item.disabled { color: #808080; text-shadow: 1px 1px 0 #fff; }
+  .dropdown .item.disabled:hover, #sysmenu .item.disabled:hover {
+    background: #000080; color: #808080; text-shadow: none;
+  }
+  /* 禁用的项也会被键盘/鼠标选上（Win9x 里禁用项同样是合法的选择对象）：
+     选中时仍然是深蓝底、灰字，但那层「浮雕」（灰字上的 1px 白影）要去掉，否则蓝底上看着是错的 */
+  .dropdown .item.disabled.kbsel, #sysmenu .item.disabled.kbsel,
+  .dropdown .item.disabled.kbsel:hover, #sysmenu .item.disabled.kbsel:hover {
+    background: #000080; color: #808080; text-shadow: none;
+  }
+  .dropdown .item.disabled.kbsel .accel, #sysmenu .item.disabled.kbsel .accel { color: #808080; }
+  /* 分隔线：1px 灰 + 下面 1px 白（Win98 菜单的凹槽画法）。
+     上下留白不对称：上 3px、下 5px（用户 2026-12-11 口径，所有菜单的分隔线统一） */
+  .dropdown .sep, #sysmenu .sep { height: 1px; margin: 3px 2px 5px; background: #808080; box-shadow: 0 1px 0 #fff; }
+  /* 带子菜单的行不再单独加 padding-right：箭头占 6…10，正文留到 17 也不会碰到它，
+     右边距也就和其它行一样是 20 —— 用户要求「箭头位置不要变」 */
+  /* 子菜单箭头：4x7 的 90/45/45 三角。默认是原版那种**方块矩阵 + shape-rendering=crispEdges**
+     的台阶边 —— 屏幕上的倍数正好是整数（1x / 2x / 3x，且 dpr=1、2）时它才是真·像素锐利，
+     这时绝不用抗锯齿（用户 2026-12-11 定：一倍时不能变糊）。
+     倍数不是整数（浏览器缩放 110%/125%/175%、系统缩放 125%/150% 等，dpr 会带小数）时，
+     1 个逻辑像素跨在半个设备像素上，台阶宽窄不匀，这时换矢量 path 让浏览器重新光栅化、
+     边缘自带抗锯齿（<html> 挂 .ui-aa，由 ui.js 的 applyPixelScale() 判）。两种画法的几何、
+     颜色口径完全一样：4x7 @ right:6 / top:6、mask + background-color: currentColor，蓝底自动变白 */
+  .dropdown .sub::after {
+    content: ""; position: absolute; right: 6px; top: 6px;
+    width: 4px; height: 7px;
+    background-color: currentColor;
+    -webkit-mask: url("data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20width%3D%274%27%20height%3D%277%27%20shape-rendering%3D%27crispEdges%27%20fill%3D%27%23000%27%3E%3Crect%20x%3D%270%27%20y%3D%270%27%20width%3D%271%27%20height%3D%271%27%2F%3E%3Crect%20x%3D%270%27%20y%3D%271%27%20width%3D%271%27%20height%3D%271%27%2F%3E%3Crect%20x%3D%271%27%20y%3D%271%27%20width%3D%271%27%20height%3D%271%27%2F%3E%3Crect%20x%3D%270%27%20y%3D%272%27%20width%3D%271%27%20height%3D%271%27%2F%3E%3Crect%20x%3D%271%27%20y%3D%272%27%20width%3D%271%27%20height%3D%271%27%2F%3E%3Crect%20x%3D%272%27%20y%3D%272%27%20width%3D%271%27%20height%3D%271%27%2F%3E%3Crect%20x%3D%270%27%20y%3D%273%27%20width%3D%271%27%20height%3D%271%27%2F%3E%3Crect%20x%3D%271%27%20y%3D%273%27%20width%3D%271%27%20height%3D%271%27%2F%3E%3Crect%20x%3D%272%27%20y%3D%273%27%20width%3D%271%27%20height%3D%271%27%2F%3E%3Crect%20x%3D%273%27%20y%3D%273%27%20width%3D%271%27%20height%3D%271%27%2F%3E%3Crect%20x%3D%270%27%20y%3D%274%27%20width%3D%271%27%20height%3D%271%27%2F%3E%3Crect%20x%3D%271%27%20y%3D%274%27%20width%3D%271%27%20height%3D%271%27%2F%3E%3Crect%20x%3D%272%27%20y%3D%274%27%20width%3D%271%27%20height%3D%271%27%2F%3E%3Crect%20x%3D%270%27%20y%3D%275%27%20width%3D%271%27%20height%3D%271%27%2F%3E%3Crect%20x%3D%271%27%20y%3D%275%27%20width%3D%271%27%20height%3D%271%27%2F%3E%3Crect%20x%3D%270%27%20y%3D%276%27%20width%3D%271%27%20height%3D%271%27%2F%3E%3C%2Fsvg%3E") no-repeat;
+    mask: url("data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20width%3D%274%27%20height%3D%277%27%20shape-rendering%3D%27crispEdges%27%20fill%3D%27%23000%27%3E%3Crect%20x%3D%270%27%20y%3D%270%27%20width%3D%271%27%20height%3D%271%27%2F%3E%3Crect%20x%3D%270%27%20y%3D%271%27%20width%3D%271%27%20height%3D%271%27%2F%3E%3Crect%20x%3D%271%27%20y%3D%271%27%20width%3D%271%27%20height%3D%271%27%2F%3E%3Crect%20x%3D%270%27%20y%3D%272%27%20width%3D%271%27%20height%3D%271%27%2F%3E%3Crect%20x%3D%271%27%20y%3D%272%27%20width%3D%271%27%20height%3D%271%27%2F%3E%3Crect%20x%3D%272%27%20y%3D%272%27%20width%3D%271%27%20height%3D%271%27%2F%3E%3Crect%20x%3D%270%27%20y%3D%273%27%20width%3D%271%27%20height%3D%271%27%2F%3E%3Crect%20x%3D%271%27%20y%3D%273%27%20width%3D%271%27%20height%3D%271%27%2F%3E%3Crect%20x%3D%272%27%20y%3D%273%27%20width%3D%271%27%20height%3D%271%27%2F%3E%3Crect%20x%3D%273%27%20y%3D%273%27%20width%3D%271%27%20height%3D%271%27%2F%3E%3Crect%20x%3D%270%27%20y%3D%274%27%20width%3D%271%27%20height%3D%271%27%2F%3E%3Crect%20x%3D%271%27%20y%3D%274%27%20width%3D%271%27%20height%3D%271%27%2F%3E%3Crect%20x%3D%272%27%20y%3D%274%27%20width%3D%271%27%20height%3D%271%27%2F%3E%3Crect%20x%3D%270%27%20y%3D%275%27%20width%3D%271%27%20height%3D%271%27%2F%3E%3Crect%20x%3D%271%27%20y%3D%275%27%20width%3D%271%27%20height%3D%271%27%2F%3E%3Crect%20x%3D%270%27%20y%3D%276%27%20width%3D%271%27%20height%3D%271%27%2F%3E%3C%2Fsvg%3E") no-repeat;
+  }
+  /* 只有「倍数不是整数」时才走抗锯齿的矢量版（1.1 / 1.25 / 1.75 这些浏览器或系统缩放） */
+  html.ui-aa .dropdown .sub::after {
+    -webkit-mask: url("data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20width%3D%274%27%20height%3D%277%27%3E%3Cpath%20d%3D%27M0%200L4%203.5L0%207Z%27%20fill%3D%27%23000%27%2F%3E%3C%2Fsvg%3E") no-repeat;
+    mask: url("data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20width%3D%274%27%20height%3D%277%27%3E%3Cpath%20d%3D%27M0%200L4%203.5L0%207Z%27%20fill%3D%27%23000%27%2F%3E%3C%2Fsvg%3E") no-repeat;
+  }
+  .dropdown .sub .submenu { display: none; position: absolute; left: 100%; top: -3px;
+    min-width: 150px; background: var(--win-face); padding: 3px;
+    /* 与一级下拉同款浮雕边框（也同窗口）。显式黑色，否则会从禁用的一级项继承成灰 */
+    color: #000;
+    box-shadow:
+      inset -1px -1px #0a0a0a, inset 1px 1px #dfdfdf,
+      inset -2px -2px grey, inset 2px 2px #fff,
+      2px 2px 3px rgba(0,0,0,.35); }
+  /* 二级菜单：悬停 400ms 或点击才展开（不再一碰就弹） */
+  .dropdown .sub.subopen > .submenu { display: block; }
+  /* 勾选：Win98 的对号是那枚 7×7 像素图（98.css 里 checkbox 的勾），不是字体里的「✓」。
+     用遮罩上色，勾的颜色跟着 currentColor 走 —— 悬浮成蓝底时自动变白 */
+  .dropdown .item .check, #sysmenu .item .check {
+    position: absolute; left: 6px; top: 6px; width: 7px; height: 7px; background-color: transparent;
+    -webkit-mask: url("data:image/svg+xml;charset=utf-8,%3Csvg width='7' height='7' fill='none' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath fill-rule='evenodd' clip-rule='evenodd' d='M7 0H6v1H5v1H4v1H3v1H2V3H1V2H0v3h1v1h1v1h1V6h1V5h1V4h1V3h1V0z' fill='%23000'/%3E%3C/svg%3E") no-repeat;
+    mask: url("data:image/svg+xml;charset=utf-8,%3Csvg width='7' height='7' fill='none' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath fill-rule='evenodd' clip-rule='evenodd' d='M7 0H6v1H5v1H4v1H3v1H2V3H1V2H0v3h1v1h1v1h1V6h1V5h1V4h1V3h1V0z' fill='%23000'/%3E%3C/svg%3E") no-repeat;
+  }
+  .dropdown .item .check.on, #sysmenu .item .check.on { background-color: currentColor; }
+  /* 菜单项左槽里的图标：系统菜单「关闭」的叉号（98.css 标题栏关闭按钮那枚 8×7 像素图） */
+  .dropdown .item .glyph, #sysmenu .item .glyph {
+    position: absolute; left: 6px; top: 6px; width: 8px; height: 7px; background-color: currentColor;
+    -webkit-mask: url("data:image/svg+xml;charset=utf-8,%3Csvg width='8' height='7' fill='none' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath fill-rule='evenodd' clip-rule='evenodd' d='M0 0h2v1h1v1h2V1h1V0h2v1H7v1H6v1H5v1h1v1h1v1h1v1H6V6H5V5H3v1H2v1H0V6h1V5h1V4h1V3H2V2H1V1H0V0z' fill='%23000'/%3E%3C/svg%3E") no-repeat;
+    mask: url("data:image/svg+xml;charset=utf-8,%3Csvg width='8' height='7' fill='none' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath fill-rule='evenodd' clip-rule='evenodd' d='M0 0h2v1h1v1h2V1h1V0h2v1H7v1H6v1H5v1h1v1h1v1h1v1H6V6H5V5H3v1H2v1H0V6h1V5h1V4h1V3H2V2H1V1H0V0z' fill='%23000'/%3E%3C/svg%3E") no-repeat;
+  }
+
+  /* 窗口系统菜单（Alt+空格 / 右键标题栏 / 点标题栏图标）：外壳与下拉菜单同一套浮雕边，
+     内容由 ui.js 按窗口类型生成（主窗：移动 / 分隔线 / 关闭；模态框没有分隔线） */
+  #sysmenu {
+    display: none; position: absolute; left: 2px; top: 2px;
+    /* 比内容略宽：右边要留出「关闭(C) / Alt+F4」两列之间的空档，不挤在一起 */
+    min-width: 148px; background: var(--win-face); padding: 3px;
+    color: #000; z-index: 60;
+    box-shadow:
+      inset -1px -1px #0a0a0a, inset 1px 1px #dfdfdf,
+      inset -2px -2px grey, inset 2px 2px #fff,
+      2px 2px 3px rgba(0,0,0,.35);
+  }
+  #sysmenu.on { display: block; }
+
+  /* 菜单滑出：一级往下、子菜单往右、系统菜单往右下。做法是「整块按自身尺寸平移 + 同一进度在
+     本地坐标上反向开窗」——元素往上挪多少，本地就从顶部裁掉多少，合成出来是一个钉在最终位置
+     不动的窗口：菜单的末端（下沿 / 右沿 / 右下角）先露出来，再整体滑进窗口。最外圈的浮雕边框
+     也在窗口里，所以向下展开时上边框要到动画结束才出现，右侧、下侧同理。
+     150ms 线性；Win98 没有淡入淡出，也不该拖泥带水。
+     **不用 CSS animation 走这段**：transform 归合成器、clip-path 归主线程，两者会错帧，
+     错帧的那一两帧里裁窗口跑在内容前面，菜单上沿 / 左沿就会闪出一块空洞。
+     改由 ui.js 的 slideShow() 每帧把两个属性一起写进内联样式，绘制一定取自同一份样式。
+     方向参数：down / right / diag */
+  #stage { position: relative; line-height: 0; }
+  /* 不做 image-rendering: pixelated —— 按用户要求让浏览器缩放时自己插值 */
+  canvas { display: block; background: #000; }
+
+  /* 对话框：外壳用 98.css 的 .window（银灰 + 四层浮雕边），版式照原版 VB6 MsgBox。
+     原版是独立模态窗体，底下的棋盘不压暗，所以 #modal 只负责居中与拦点击，不画底色。 */
+  #modal {
+    position: absolute; inset: 0; display: none; align-items: center; justify-content: center;
+    z-index: 40;
+  }
+  #modal.on { display: flex; }
+  /* 模态框开着时，主窗整扇是「被禁用的父窗口」：这块透明遮罩盖住标题栏 / 菜单栏 / 棋盘，
+     z-index 35 压在菜单栏(20)与下拉(30)之上、模态框(40)与系统菜单(60)之下。
+     点它只会「叮」一声 + 模态框标题栏闪两下（Win9x 的行为），不切换焦点 */
+  #blocker { display: none; position: absolute; inset: 0; z-index: 35; cursor: default; }
+  #blocker.on { display: block; }
+  /* #dlg 是居中用的 flex 子项，拖框的位移同样记在它的 relative 偏移上 */
+  #dlg { max-width: 100%; line-height: normal; position: relative; }
+  /* 98.css 的 .window 会把字体锁成 "Pixelated MS Sans Serif",Arial，
+     中文会掉到无衬线兜底；这里还原成和菜单栏一致的宋体 12px */
+  .dlg {
+    min-width: 280px; max-width: 520px; font-size: 12px; color: #000;
+    font-family: var(--font-ui);
+    -webkit-font-smoothing: auto;
+  }
+  .dlg.dlg-wide { width: 454px; }
+  .dlg.dlg-register { width: 344px; }
+  /* 消息框的宽度由文案自己撑开：原来 280px 的下限会让单行文案右边空出一大块
+     （「過關成功，請進入第 1 關。」这类一行字只有 224px 宽，却顶着 280 的框）。
+     成绩登记（要输入框）、榜单（dlg-wide）不走这条，各自保留下限 */
+  .dlg.dlg-msg { min-width: 0; }
+  /* 纯图片框（「游戏图片说明」「作者」）：客户区就是那张图本身 —— 文案、按钮、内边距一样都不留，
+     padding/margin 全部清零，图按自身原始尺寸贴满（尺寸由 <img> 的 width/height 属性给，
+     border 那 3px 是 .window 自己的银灰浮雕边） */
+  .dlg.dlg-pic { min-width: 0; max-width: none; }
+  .dlg.dlg-pic .window-body { padding: 0; margin: 0; line-height: 0; }
+  .dlg.dlg-pic img { display: block; }
+  /* 98.css 的 .window-body 自带 margin:8px，消息框按原版用更宽的 12/14px 内边距 */
+  .dlg .window-body { margin: 0; padding: 12px 14px 11px; }
+  /* 图标与文案：图标 32×32 贴左上、不参与拉伸；文案盒子跟着这一行的高度走。
+     **文字比图标矮（单行）→ 文案在 32px 里垂直居中，与感叹号中线对齐；
+     文字比图标高（多行）→ 盒子被文案撑高，首行自然与图标上沿齐平**。
+     所以这里不能用 align-items:flex-start（单行会贴着图标顶端），
+     也不能给文案加 padding-top（那 1px 会把居中顶偏）。 */
+  .dlg .dlg-main { display: flex; align-items: stretch; gap: 12px; }
+  .dlg .dlg-ico { flex: none; width: 32px; height: 32px; }
+  /* 文案里的 \n 都是原版句读位置，必须保留换行；只有整行超宽时才自动折 */
+  .dlg .dlg-text {
+    flex: 1 1 auto; min-width: 0;
+    display: flex; flex-direction: column; justify-content: center;
+    white-space: pre-wrap; line-height: 1.6;
+  }
+  .dlg .dlg-btns { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; }
+  .dlg .dlg-btns button,
+  .dlg .dlg-row button {
+    /* 98.css 用 color:transparent + text-shadow 画按钮字，宋体 12px 下会发虚，这里改回实心黑 */
+    font: 12px var(--font-ui); color: #000; text-shadow: none;
+    -webkit-font-smoothing: auto; min-width: 75px; padding: 0 12px;
+  }
+  .dlg .dlg-row { display: flex; align-items: center; gap: 6px; margin-top: 10px; }
+  .dlg input[type=text] {
+    font: 12px var(--font-ui); width: 100%; padding: 3px 4px;
+    background: #fff; border: none;
+    box-shadow: inset -1px -1px #fff, inset 1px 1px grey, inset -2px -2px #dfdfdf, inset 2px 2px #0a0a0a;
+  }
+  /* ===== 「游戏文字说明」窗口（#helpWin）=====
+     原版这里是 ShellExecute 打开安装目录的 KAWAI30.CHM —— hh.exe 另开一扇独立帮助窗。
+     移植版不再弹浏览器窗口：这扇窗就长在本页里，默认贴屏幕右边、可以拖、关掉不影响牌局。
+     版式照 hh.exe：标题栏（与主窗同一套规则，见上面 #app .title-bar, #helpWin .title-bar）
+     + 左「目錄」树 + 右正文，中间隔条可拖宽。
+     它不参与 fit() 的整数缩放（1x 渲染，12px 宋体才是点阵硬边字），所以按视口坐标定位。
+     例外：手机上 fit() 走「物理像素 1:1」档时，1022px 宽的窗屏里放不下，整扇按同一个
+     分数比例缩（transform 由 ui.js 的 fit() 写），否则大半截在屏外。原点取左上，
+     left/top 位移仍与屏幕像素 1:1，拖动与边界收紧不用改。 */
+  #helpWin {
+    position: fixed; z-index: 50;          /* 压在主窗之上（别的程序那扇窗本来也浮着） */
+    transform-origin: 0 0;
+    /* 尺寸口径（用户 2026-12-11）：**去掉目錄栏之后剩下的正文窗格要 800px**。
+       整窗 = 窗框 3×2 + 左栏 190 + 隔条 4 + 正文 812 = 1012；高度 600 不变。
+       正文按 800 给的时候 774px 的截图还差一点点（页面表格自带内边距，实际只剩 768），
+       再放 12px 才让 `max-width:100%` 彻底不生效、截图按 1:1 原样显示 */
+    width: 1022px; height: 600px;
+    display: flex; flex-direction: column;
+    font-family: var(--font-ui); font-size: 12px;
+    -webkit-font-smoothing: auto;
+  }
+  #helpWin[hidden] { display: none; }
+  /* 98.css 的 .window-body 自带 8px 边距，这里要贴满（hh.exe 的客户区是整块的） */
+  #helpWin .window-body { margin: 0; padding: 0; display: flex; flex: 1; min-height: 0; }
+  /* 左栏：一张「目錄」页签压在白色树面板上沿 */
+  #helpWin .help-side { width: 190px; min-width: 120px; flex: none; display: flex; flex-direction: column; }
+  #helpWin .help-tab {
+    flex: none; align-self: flex-start; margin-left: 2px; padding: 2px 12px 1px;
+    background: var(--win-face);
+    box-shadow: inset 1px 1px #fff, inset -1px 0 #808080, inset 0 -1px var(--win-face);
+    position: relative; z-index: 1;
+  }
+  #helpWin .help-tree {
+    flex: 1; overflow: auto; background: #fff; padding: 2px 1px;
+    box-shadow: inset -1px -1px #fff, inset 1px 1px #808080,
+                inset -2px -2px #dfdfdf, inset 2px 2px #0a0a0a;
+  }
+  /* 目录树真溢出时也走 Win98 滚动条（棋盘格轨道 + 浮雕滑块 + 三角箭头），与正文那一套同口径 */
+  #helpWin ::-webkit-scrollbar { width: 16px; height: 16px; }
+  #helpWin ::-webkit-scrollbar-track {
+    background: repeating-conic-gradient(#c0c0c0 0 25%, #fff 0 50%) 0 0 / 2px 2px;
+  }
+  #helpWin ::-webkit-scrollbar-thumb {
+    background: #c0c0c0;
+    box-shadow: inset -1px -1px #0a0a0a, inset 1px 1px #fff,
+                inset -2px -2px #808080, inset 2px 2px #dfdfdf;
+  }
+  #helpWin ::-webkit-scrollbar-corner { background: #c0c0c0; }
+  #helpWin ::-webkit-scrollbar-button:single-button {
+    display: block; width: 16px; height: 16px; background-color: #c0c0c0;
+    box-shadow: inset -1px -1px #0a0a0a, inset 1px 1px #fff,
+                inset -2px -2px #808080, inset 2px 2px #dfdfdf;
+    background-repeat: no-repeat; background-position: center;
+  }
+  #helpWin ::-webkit-scrollbar-button:single-button:vertical:decrement {
+    background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='7' height='4'><path d='M0 4L3.5 0L7 4Z' fill='%23000'/></svg>");
+  }
+  #helpWin ::-webkit-scrollbar-button:single-button:vertical:increment {
+    background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='7' height='4'><path d='M0 0L3.5 4L7 0Z' fill='%23000'/></svg>");
+  }
+  #helpWin ::-webkit-scrollbar-button:single-button:horizontal:decrement {
+    background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='4' height='7'><path d='M4 0L0 3.5L4 7Z' fill='%23000'/></svg>");
+  }
+  #helpWin ::-webkit-scrollbar-button:single-button:horizontal:increment {
+    background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='4' height='7'><path d='M0 0L4 3.5L0 7Z' fill='%23000'/></svg>");
+  }
+  #helpWin .help-node {
+    display: flex; align-items: center; height: 16px; line-height: 16px;
+    white-space: nowrap; cursor: default; padding-right: 4px;
+  }
+  #helpWin .help-node.sel { background: #000080; color: #fff; }
+  /* TreeView 的 +/- 小方框：9×9 白底灰边，横线常在，竖线只在折叠时画 */
+  #helpWin .help-box {
+    flex: none; width: 9px; height: 9px; margin-right: 2px; position: relative;
+    background: #fff; border: 1px solid var(--win-shadow);
+  }
+  #helpWin .help-box.p::before {
+    content: ""; position: absolute; left: 1px; top: 3px; width: 5px; height: 1px; background: #000;
+  }
+  #helpWin .help-box.p:not(.open)::after {
+    content: ""; position: absolute; left: 3px; top: 1px; width: 1px; height: 5px; background: #000;
+  }
+  #helpWin .help-gap { flex: none; width: 9px; height: 9px; margin-right: 2px; }
+  /* 条目图标：章节是蓝脊小书，正文是折角白页，纯 CSS 画，不额外带图 */
+  #helpWin .help-ic { flex: none; width: 16px; height: 16px; margin-right: 2px; position: relative; }
+  #helpWin .help-ic.pg::before {
+    content: ""; position: absolute; left: 4px; top: 1px; width: 9px; height: 12px;
+    border: 1px solid #000;
+    background:
+      linear-gradient(#808080, #808080) 2px 5px / 4px 1px no-repeat,
+      linear-gradient(#808080, #808080) 2px 7px / 4px 1px no-repeat,
+      linear-gradient(#808080, #808080) 2px 9px / 2px 1px no-repeat,
+      #fff;
+  }
+  #helpWin .help-ic.pg::after {
+    content: ""; position: absolute; left: 10px; top: 1px; width: 3px; height: 3px;
+    background: var(--win-face); border-left: 1px solid #000; border-bottom: 1px solid #000;
+  }
+  #helpWin .help-ic.bk::before {
+    content: ""; position: absolute; left: 2px; top: 2px; width: 12px; height: 11px;
+    background: #fff; border: 1px solid #000;
+  }
+  #helpWin .help-ic.bk::after {
+    content: ""; position: absolute; left: 2px; top: 2px; width: 3px; height: 11px;
+    background: var(--win-title); border-right: 1px solid #000;
+  }
+  /* 两栏隔条：4px 窗口灰，鼠标变成左右箭头，可拖 */
+  #helpWin .help-split { flex: none; width: 4px; cursor: col-resize; background: var(--win-face); }
+  #helpWin .help-page {
+    flex: 1; min-width: 0; position: relative; background: #fff;
+    box-shadow: inset -1px -1px #fff, inset 1px 1px #808080,
+                inset -2px -2px #dfdfdf, inset 2px 2px #0a0a0a;
+  }
+  /* iframe 是替换元素：只给 left/right 不会拉伸（退回 300×150 的默认尺寸），宽高必须显式算 */
+  #helpWin .help-page iframe {
+    position: absolute; left: 2px; top: 2px;
+    width: calc(100% - 4px); height: calc(100% - 4px);
+    border: 0; background: #fff; display: block;
+  }
+
+  /* 默认操作的黑框和键盘焦点虚线分别绘制。 */
+  #app .dlg-btns button { height: 23px; }
+  #app .dlg-btns .default-btn { border: 1px solid black; padding-inline: 11px; }
+  #app .dlg-btns button:disabled { color: grey; text-shadow: 1px 1px white; }
+  #app .dlg-btns button:focus { outline: 1px dotted black; outline-offset: -4px; }
+  #app .dlg .title-bar.inactive + .window-body button:focus { outline: none; }
+  .dlg .round-summary {
+    display: flex; justify-content: space-between; margin: 0;
+    padding: 10px 12px 11px; gap: 6px; white-space: nowrap;
+  }
+  .round-summary b { font: bold 12px Tahoma, sans-serif; }
+  .dlg-register label { flex: none; font: inherit; -webkit-font-smoothing: auto; }
+  .dlg-register .dlg-row { margin-top: 14px; gap: 10px; }
+  .dlg-register #pname { color: black; height: 22px; min-width: 0; text-shadow: none; }
+  .dlg-register #pname::selection { background: navy; color: white; }
+  #nameNote { line-height: 16px; margin-top: 8px; }
+  .dlg-row:has([aria-invalid=true]) + #nameNote { color: #800000; }
+
+  /* 属性页和列表框：选中页签盖住上沿，列头凸起，列表外沿下凹。 */
+  .dlg.dlg-wide .window-body { padding: 10px; }
+  .rank-tabs { display: flex; align-items: end; padding-left: 3px; height: 23px; }
+  #app .rank-tabs button {
+    min-width: 68px; height: 20px; min-height: 20px; padding: 0 12px;
+    font: 12px Tahoma, var(--font-ui); color: black; text-shadow: none; -webkit-font-smoothing: auto;
+    border: 0; border-radius: 2px 2px 0 0; position: relative;
+    box-shadow: inset 1px 1px white, inset -1px 0 #0a0a0a, inset -2px 0 grey;
+  }
+  #app .rank-tabs [aria-selected=true] {
+    z-index: 1; margin: 0 -2px -2px; padding: 0 14px 2px; min-width: 72px; height: 24px;
+    background: var(--win-face);
+  }
+  .rank-page {
+    padding: 10px;
+    box-shadow: inset 1px 1px white, inset -1px -1px #0a0a0a, inset 2px 2px #dfdfdf, inset -2px -2px grey;
+  }
+  .rank-view {
+    padding: 2px; background: white;
+    box-shadow: inset -1px -1px white, inset 1px 1px grey, inset -2px -2px #dfdfdf, inset 2px 2px black;
+  }
+  table.score {
+    table-layout: fixed; border-spacing: 0; border-collapse: separate; width: 100%;
+    font: 12px Tahoma, var(--font-ui); -webkit-font-smoothing: auto;
+  }
+  .score th, .score td { line-height: 16px; padding: 0 7px; text-align: left; }
+  .score th { font: 12px var(--font-ui); height: 21px; }
+  .score td { height: 18px; text-overflow: ellipsis; overflow: hidden; }
+  .score tr > :first-child { width: 46px; text-align: center; }
+  .score tr > :nth-child(2) { width: 80px; text-align: right; }
+  .score tr > :nth-child(4) { width: 52px; text-align: center; }
+  .score tr > :last-child { width: 70px; }
+  .score tbody tr:first-child { font-weight: bold; color: navy; }
+  .score tbody tr.rank-new { background: navy; color: white; }
+  .dlg .title-bar.inactive + .window-body tr.rank-new { background: silver; color: black; }
+  .rank-status { display: flex; gap: 2px; margin-top: 6px; }
+  .rank-status span { box-shadow: inset 1px 1px grey, inset -1px -1px white; padding: 3px 6px; line-height: 15px; }
+  .rank-status span:first-child { flex: 0 0 80px; }
+  .rank-status span:last-child { flex: 1; }
+  .dlg.dlg-wide .dlg-btns { justify-content: space-between; margin-top: 10px; }
+</style>
+</head>
+<body>
+<div id="wrap">
+  <div id="app" class="window">
+    <div class="title-bar">
+      <div class="title-bar-text" style="display:flex;align-items:center">
+        <img class="ico" id="appIco" alt="">
+        <span id="wintitle">连连看V3.0</span>
+      </div>
+      <div class="title-bar-controls">
+        <!-- 原版是固定 768x600 窗体，只有关闭按钮（MinMaxButton=False） -->
+        <button aria-label="Close" title="关闭"></button>
+      </div>
+    </div>
+    <div id="menubar"></div>
+    <div id="stage">
+      <canvas id="cv" width="768" height="600"></canvas>
+      <div id="modal"><div id="dlg"></div></div>
+    </div>
+    <!-- 模态框打开时的「主窗禁用」遮罩（见 outsideModal / index.html 的 #blocker 注释） -->
+    <div id="blocker"></div>
+    <!-- 窗口系统菜单（Alt+空格 / 右键标题栏）：内容按主窗或模态框在 ui.js 里生成 -->
+    <div id="sysmenu"></div>
+  </div>
+</div>
+
+<!-- ===== 「游戏文字说明」窗口（原版是 hh.exe 打开 KAWAI30.CHM 的另一扇窗） =====
+     不弹新浏览器窗口：这扇窗就在本页里（#helpWin），默认贴屏幕右边，可以拖、可以关，
+     关掉不影响牌局；标题栏与 ✕ 复用主窗那一套（98.css .window + #helpWin .title-bar 规则）。
+     结构照 hh.exe：左「目錄」树 + 右正文，中间隔条可拖宽。
+     正文在 srcdoc iframe 里渲染原页面（Big5 已在构建期转成 UTF-8），
+     页内站内链接通过 postMessage('chm|文件名') 回来换页。内容由 ui.js 的 openHelp() 填。 -->
+<div id="helpWin" class="window" hidden>
+  <div class="title-bar" id="helpBar">
+    <div class="title-bar-text">
+      <img class="ico" id="helpIco" alt="">
+      <span id="helpTitle"></span>
+    </div>
+    <div class="title-bar-controls">
+      <button aria-label="Close" title="关闭" id="helpClose"></button>
+    </div>
+  </div>
+  <div class="window-body">
+    <div class="help-side" id="helpSide">
+      <div class="help-tab">目錄</div>
+      <div class="help-tree" id="helpTree"></div>
+    </div>
+    <div class="help-split" id="helpSplit"></div>
+    <div class="help-page"><iframe id="helpFrame" title="說明檔正文"></iframe></div>
+  </div>
+</div>
+
+<script>
+/* ===== 合成器（SpessaSynth，Apache-2.0，构建时内联） ===== */
+__SYNTH_LIB__
+</script>
+<script>
+/* AudioWorklet 处理器源码（base64）：file:// 下 Blob 会被 null origin 拦掉，
+   data: URL 可以，所以这里存成 base64 字符串，运行时再拼成 data URI。 */
+window.__SPESSA_PROC = __SPESSA_PROC__;
+</script>
+<script>
+/* ===== 资源（构建时注入 data URI） ===== */
+window.ASSETS = __ASSETS__;
+window.__EDITION = __EDITION__;
+</script>
+__LZ_SCRIPT__
+<script>
+__CORE__
+</script>
+<script>
+__MUSIC__
+</script>
+<script>
+__UI__
+</script>
+<script>
+/* 全局屏蔽浏览器默认右键菜单：原版是 Win32 程序，右键在棋盘上是"取消选择"，
+   弹出来的"另存为/检查"菜单只会打断手感。注意这里只拦 contextmenu 的默认菜单，
+   canvas 上的 mousedown(button===2) 取消逻辑不受影响（ui.js 里另有一处 canvas 级拦截）。 */
+document.addEventListener('contextmenu', function (e) { e.preventDefault(); }, false);
+</script>
+</body>
+</html>

@@ -1,0 +1,225 @@
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none!important}
+html,body{margin:0;height:100%;width:100%;overflow:hidden;background:#000}
+body{color:#d7eaff;font:16px/1.45 "Microsoft YaHei",system-ui,sans-serif;-webkit-user-select:none;user-select:none;overscroll-behavior:none;-webkit-text-size-adjust:100%}
+button,input{font:inherit;color:inherit}
+button{display:flex;justify-content:center;align-items:center;cursor:pointer;touch-action:manipulation;border:0;background:transparent;padding:0;margin:0;outline-offset:-2px}
+button:disabled{opacity:.5;cursor:default}
+button:focus{outline:1px dotted #ffed86}
+button:focus:not(:focus-visible){outline:none}
+/* 棋盘格用原版牌框，其他按钮共用一套受光面和底边。 */
+button:not([data-index]){
+  --top:#284d73;--bottom:#102945;--rim:#547da5;--base:#081b30;
+  color:#e3f2ff;background:linear-gradient(var(--top),var(--bottom));
+  border:1px solid var(--rim);border-radius:6px;
+  box-shadow:inset 0 1px rgba(255,255,255,.26),inset 0 -2px rgba(0,0,0,.17),0 2px var(--base);
+  text-shadow:0 1px 1px #04111f;font-weight:600;
+  transition:filter 90ms,box-shadow 90ms,transform 90ms
+}
+button[aria-pressed=true]:not([data-index]),button.primary{
+  --top:#ffe8a1;--bottom:#e9aa3b;--rim:#ffdb77;--base:#845421;
+  color:#342109;text-shadow:0 1px #ffecad
+}
+button:not([data-index]):focus{outline:2px solid #fff4b7;outline-offset:1px}
+button:not([data-index]):focus:not(:focus-visible){outline:none}
+@media (hover:hover){
+  button:not([data-index]):enabled:hover{filter:brightness(1.2);border-color:#c2e3ff}
+}
+button:not([data-index]):enabled.is-down{
+  transition:none;transform:translateY(2px);filter:brightness(.88);
+  box-shadow:inset 0 3px 6px rgba(0,0,0,.44),inset 0 -1px rgba(255,255,255,.16)
+}
+@media (prefers-reduced-motion:reduce){button:not([data-index]){transition:none}}
+body{display:flex;flex-direction:column;padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px)}
+#playArea{position:relative;flex:1;min-height:0}
+#screen,#shade,#playlist{position:absolute;top:0;bottom:0;left:0;right:0;display:flex;align-items:center;justify-content:center}
+/* 播放栏独占一行，所有棋盘与浮窗共用下方的可用高度。 */
+#player{display:flex;align-items:center;flex:none;height:48px;padding:3px 8px 5px 12px;font-size:15px;border-bottom:1px solid #1c354c;background:linear-gradient(#101e30,#030911)}
+#nowPlaying{display:flex;flex:1;min-width:0;white-space:nowrap;color:#abc9e5}
+#songBox{min-width:0;overflow:hidden;color:#ffeaac}
+#song{display:inline-block}
+#song.long{animation:readSong 7s linear infinite alternate}
+@keyframes readSong{0%,20%{transform:translateX(0)}80%,100%{transform:translateX(var(--shift))}}
+@media (prefers-reduced-motion:reduce){
+  #songBox{overflow-x:auto}
+  #song.long{animation:none}
+}
+#player button{margin-left:6px;width:44px;height:100%;flex:none}
+#player svg{width:22px;height:22px;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;fill:none;pointer-events:none}
+#mute[aria-pressed=false] .cross,#mute[aria-pressed=true] .wave{display:none}
+@media (max-width:380px),(max-height:480px){
+  #player{height:42px;padding-left:8px;font-size:13px}
+  #player button{width:38px;margin-left:5px}
+  #player svg{width:20px;height:20px}
+}
+@media (max-height:320px){#player{height:36px}}
+/* 标题页只在短横屏把选择区移到右侧。 */
+#home,#art{display:flex;align-items:center;justify-content:center;flex-direction:column}
+#home{width:100%;height:100%;padding:8px}
+#art{width:100%;max-width:640px;min-height:0;flex:0 1 516px}
+#titleArt{width:100%;height:0;flex:1;min-height:0;object-fit:contain;object-position:center bottom}
+#credit{width:46%;height:24px;object-fit:contain;margin:0 0 12px}
+#menubar{width:100%;max-width:380px;flex:none;padding:0 6px;font-size:17px}
+#menubar>div,#tools,.options{display:flex;align-items:stretch}
+#menubar button,.options button{flex:1;min-height:44px}
+#difficulty{margin:10px 0}
+#difficulty button{font:bold 20px "SimSun","Songti SC",serif;letter-spacing:.08em;min-height:46px;--top:#346793;--bottom:#16416d}
+#menubar button+button,.options button+button{margin-left:7px}
+#menubar #continue{width:100%;margin:0 0 10px;font-size:16px;--top:#295875;--bottom:#11394c;color:#beffda}
+.nav{font-size:15px}
+.nav button{--top:#1f3955;--bottom:#0e2035}
+@media (orientation:portrait){#art{flex-basis:78vw;max-height:516px}#menubar{margin-top:3vh}}
+@media (orientation:landscape) and (max-height:570px){
+  #home{flex-direction:row}
+  #art{height:100%;flex:1;min-width:0}
+  #menubar{width:45%;max-width:335px;font-size:15px}
+  #difficulty button{font-size:17px}
+  #credit{margin-bottom:0}
+}
+@media (max-height:320px){#menubar button,#difficulty button{min-height:38px}#credit{height:18px}}
+/* 双行状态栏和消息黑带，避开棋盘及外圈连线。 */
+#game{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:space-between}
+#panel{position:relative;flex:none}
+#stats{font:bold var(--text)/1 "SimSun","Songti SC",serif;color:#d7efff;white-space:nowrap}
+.row,.row>span,#choose{display:flex;align-items:center}
+.row{height:var(--row)}
+#choose{width:26%;margin-right:2%;height:96%;font-size:.86em;border-radius:4px}
+#choose i{margin-left:4px;border:3px solid transparent;border-bottom:0;border-top:4px solid #bde5ff}
+#choose span{letter-spacing:.02em}
+#choose span,#stage span,#points span,#rule{position:relative}
+#stage span,#points span{top:var(--label-y,0px)}
+#stage{width:18%}
+/* 渐变只绘制在元素背景范围内。给超出行盒的中文笔画留白，固定行高和棋盘位置不变。 */
+#rule{padding:.35em 0;font-size:1.04em;color:#0ff;background:linear-gradient(100deg,#caff00,#00ff42 25%,#00f4ff 55%,#3882ff 80%,#9c5aff);-webkit-background-clip:text;-webkit-text-fill-color:transparent}
+#points,#time{margin-left:auto}
+#points{justify-content:flex-end}
+#stats b{display:inline-flex;align-items:center;margin:0 .22em}
+#stats b:last-child{margin-right:0}
+#stats b i{display:block;flex:none;background-image:var(--hud);background-repeat:no-repeat}
+#stats b i+i{margin-left:1px}
+#meter{position:relative;height: .77em;flex:1;min-width:1em;border:1px solid #ff0;padding:1px;background:linear-gradient(to right,#f00,#ff0 34%,#0f0 49%,#0f0);background-clip:content-box}
+#meter div{position:absolute;right:1px;top:1px;bottom:1px;background:#000}
+#time{padding-left:.55em;font:700 .94em Arial,sans-serif}
+#time b{margin:0}
+#time small{font-size:.78em;color:#fff;margin-left:4px}
+#time small:empty{display:none}
+.low #digits{color:#ff8479}
+#notice{height:var(--note);line-height:var(--note);text-align:center;white-space:nowrap;font-size:var(--message);font-family:"SimSun","Songti SC",serif;color:#c0ffc0}
+#notice .prize{display:inline-block;font-weight:bold;color:#ffec91;animation:prizePop .34s ease-out,prizeFlash .72s ease-in-out .34s 2,prizeFade .5s ease-in 3.5s forwards}
+#notice .penalty{color:#ff9688;--glow:#ff4134}
+#notice span+span{margin-left:1em}
+@keyframes prizePop{
+  from{transform:scale(.9)}
+  45%{transform:scale(1.12);text-shadow:0 0 .35em #ffad35}
+  75%{transform:scale(.98)}
+  to{transform:scale(1)}
+}
+@keyframes prizeFlash{
+  0%,100%{text-shadow:none}
+  50%{color:#fffef3;text-shadow:0 0 .25em var(--glow,#ffc13b),0 0 .55em var(--glow,#ff8b19)}
+}
+@keyframes prizeFade{to{opacity:0}}
+@media (prefers-reduced-motion:reduce){#notice .prize{animation:none}}
+#field{position:relative;margin:auto}
+#photo{position:absolute;top:50%;transform:translateY(-50%);background-position:center;background-repeat:no-repeat;background-size:contain}
+#well{position:absolute;top:0}
+#board,#line{width:100%;height:100%;position:absolute;left:0;top:0}
+#board{touch-action:none;-webkit-touch-callout:none;z-index:0}
+#board button{position:absolute;overflow:visible;touch-action:none;color:inherit;background:none;outline-offset:-3px}
+#board button:empty{pointer-events:none}
+#board button:focus{outline-color:#15295a}
+.tile,.face{position:absolute;pointer-events:none;background-repeat:no-repeat}
+.tile{left:0;top:0;width:115%;height:112%;background-image:var(--frames);background-size:600% 200%;background-position:var(--normal) 0}
+.face{width:var(--sprite);height:var(--sprite);left:50%;top:50%;transform:translate(-50%,-50%);background-image:var(--images);background-size:900% 500%}
+.hinted .tile{background-position:var(--hint) 100%}
+/* 亮框跟随提示牌，留出 :after 绘制按压和滑动目标。只改变透明度，牌面和点击范围不动。 */
+.hinted:before{
+  content:"";position:absolute;left:0;top:0;right:0;bottom:0;z-index:1;pointer-events:none;
+  border-radius:3px;
+  box-shadow:inset 0 0 0 1px #934000,inset 0 0 0 3px #fff568,inset 0 0 7px 2px #ff9900,0 0 5px #ffcd23;
+  animation:hintBreathe 1.8s ease-in-out infinite
+}
+@keyframes hintBreathe{0%,100%{opacity:1}50%{opacity:.52}}
+@media (prefers-reduced-motion:reduce){.hinted:before{animation:none}}
+.picked .tile,.pressed .tile,.aim .tile,.linked .tile{background-position:var(--normal) 100%}
+.pressed .face{transform:translate(-50%,-47%) scale(.9)}
+.pressed:after,.aim:after{content:"";position:absolute;left:0;top:0;width:100%;height:100%;z-index:2;pointer-events:none;box-shadow:inset 0 0 0 2px #fffbd1,inset 0 0 0 3px #59451d}
+.aim:after{box-shadow:inset 0 0 0 2px #fff}
+.reachable:after{box-shadow:inset 0 0 0 2px #ffff56,inset 0 0 0 3px #ef4900}
+.blocked .face{outline:2px solid #e11}
+#line{overflow:visible;pointer-events:none;fill:none;stroke-linejoin:miter;stroke-linecap:butt;stroke:white;stroke-width:6}
+#line polyline+polyline{stroke:red;stroke-width:4}
+#line polyline+polyline+polyline{stroke:yellow;stroke-width:2}
+#tools{width:100%;height:var(--foot);max-width:560px;font-size:var(--action)}
+#tools button{flex:1;margin:0 4px;letter-spacing:.06em;white-space:nowrap}
+#menu i{width:.57em;height:.76em;margin-right:.4em;border-left:.2em solid currentColor;border-right:.2em solid currentColor}
+#tools b{margin-left:.3em;letter-spacing:0;color:#ffef97;font:700 .95em/1 Arial,sans-serif;font-variant-numeric:tabular-nums}
+.side #tools{position:absolute;right:0;top:50%;transform:translateY(-50%);width:var(--rail);flex-direction:column}
+.side #tools button{margin:3px 0;font-size:15px;letter-spacing:0}
+.side{align-items:flex-start!important}
+/* 只让浮窗底色透出局面，文字、数字和操作按钮保持清晰。 */
+#screen[aria-hidden=true]{pointer-events:none}
+#screen.obscured,#shade[aria-hidden=true]{filter:blur(9px)}
+/* 即使旧 WebView 不支持模糊，也不显示牌面、空位或连线。 */
+#screen.obscured #well{visibility:hidden}
+#shade,#playlist{background:rgba(0,0,0,.36);padding:14px;z-index:5}
+#dialog,#musicPanel{border:1px solid #6786a1;background:rgba(3,9,16,.84);box-shadow:0 5px 24px rgba(0,0,0,.5);overflow-x:hidden;overflow-y:auto;width:352px;max-width:100%;max-height:100%;outline:none;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
+.caption{display:flex;align-items:center;justify-content:space-between;min-height:44px;padding:2px 4px 2px 17px;border-bottom:1px solid #384e65;background:rgba(10,19,29,.85);color:#e1f4ff;position:sticky;top:0;z-index:2}
+h1{font-size:19px;margin:0}
+#dismiss,#closeList{width:36px;height:36px;font:24px/1 Arial;margin:1px 2px 3px 0}
+#playlist{z-index:6;padding:8px}
+#musicPanel{display:flex;flex-direction:column;width:408px;background:rgba(3,9,16,.94)}
+#musicPanel .caption{flex:none}
+#timeline{display:flex;align-items:center;flex:none;margin:5px 10px 0;color:#abc9e5;font:14px/1 Arial,sans-serif;font-variant-numeric:tabular-nums}
+#timeline span{flex:none;min-width:32px;text-align:center}
+#elapsed{color:#ffeaac}
+#seek{
+  --played:0%;-webkit-appearance:none;appearance:none;flex:1;min-width:0;height:40px;
+  margin:0 9px;padding:0;border:0;background:transparent;cursor:pointer;touch-action:none;
+  -webkit-user-select:none;user-select:none
+}
+#seek:focus{outline:1px dotted #ffeaac}
+#seek:focus:not(:focus-visible){outline:none}
+#seek:disabled{opacity:.5;cursor:default}
+#seek::-webkit-slider-runnable-track{
+  height:6px;border-radius:4px;box-shadow:0 0 0 1px #486785;
+  background:linear-gradient(to right,#ffce65 var(--played),#183653 var(--played))
+}
+#seek::-webkit-slider-thumb{
+  -webkit-appearance:none;margin-top:-6px;width:18px;height:18px;border-radius:50%;
+  border:1px solid #ffe59a;background:linear-gradient(#fff5cd,#eaa52a);box-shadow:0 1px 4px #02070f
+}
+#seek:active::-webkit-slider-thumb{transform:scale(1.2)}
+#seek::-moz-range-track{height:6px;background:#183653;border-radius:4px}
+#seek::-moz-range-progress{height:6px;background:#ffce65;border-radius:4px}
+#seek::-moz-range-thumb{width:17px;height:17px;border:1px solid #ffe59a;border-radius:50%;background:#ffce65}
+#playModes{margin:3px 10px 10px;flex:none}
+#playModes button{min-height:40px;font-size:14px}
+#tracks{min-height:0;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding:4px 10px 12px}
+#tracks button{width:100%;min-height:42px;justify-content:flex-start;text-align:left;padding:5px 9px;font-size:15px}
+#tracks button+button{margin-top:7px}
+#tracks button:before{content:attr(data-number);font:14px Arial;margin-right:12px;opacity:.8}
+#tracks button[aria-pressed=true]:before{content:"▶"}
+@media (max-height:320px){#seek{height:32px}#timeline{margin-top:1px}#playModes{margin:2px 10px 5px}#playModes button{min-height:33px}}
+#content{padding:15px 17px 18px}
+#content p{font-size:15px;line-height:1.65;margin:4px 0 12px}
+#content button.action{width:100%;margin-top:10px;min-height:46px}
+#content.menu{display:flex;flex-wrap:wrap;justify-content:space-between;padding-top:5px}
+#content.menu button:not(.primary){width:48.5%}
+#content button.danger{--top:#673a46;--bottom:#391e30;--rim:#a76065;color:#ffe0d5}
+.options{margin:4px 0 12px}
+.options button{font-size:15px}
+.switch{width:100%;min-height:48px;padding:0 14px;justify-content:space-between;margin-bottom:10px}
+.switch i{font-style:normal}
+.switch i:before{content:"关";color:#c6d6e4}
+.switch[aria-checked=true] i:before{content:"开";color:#ffdb77}
+#content .summary{text-align:center;margin:0 0 10px}
+.summary b{font:900 32px Arial;display:block;font-variant-numeric:tabular-nums;color:#ffef97}
+input{border:1px solid #a1bbc6;width:100%;background:#111b25;color:white;padding:10px;-webkit-user-select:text;user-select:text}
+table{width:100%;font-size:14px;border-spacing:0}
+td{padding:8px 2px;border-bottom:1px solid #364653;overflow-wrap:anywhere}
+td:first-child{color:#afc5d7;width:28px}
+td:last-child{text-align:right;font:700 16px Arial}
+td:nth-child(3){font-size:12px;text-align:center;white-space:nowrap}
+tr:nth-child(-n+3) td:first-child{color:#ffef97}
+@media (max-height:480px){#content{padding:10px 14px 16px}#content button.action{min-height:40px;margin-top:7px}}

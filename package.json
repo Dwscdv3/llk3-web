@@ -1,0 +1,14 @@
+{
+  "dependencies": {
+    "98.css": "0.1.20",
+    "esbuild": "0.28.2",
+    "spessasynth_core": "4.4.16",
+    "spessasynth_lib": "4.4.13"
+  },
+  "name": "llk3-web",
+  "license": "MIT",
+  "scripts": {
+    "test": "node work/test_deal.js && node work/test_reflow.js && node work/test_time.js && node work/test_touch.js",
+    "build": "node tools/vendor.cjs && python -B tools/build_web.py --release"
+  }
+}

@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#000000">
+<title>连连看3 · 现代重制版</title>
+__FAVICON__
+<style>
+__STYLE__
+</style>
+</head>
+<body>
+<header id="player" aria-label="背景音乐">
+  <div id="nowPlaying" role="status" aria-atomic="true">正在播放：<span id="songBox"><strong id="song"></strong></span></div>
+  <button id="listButton" aria-label="播放列表" title="播放列表" aria-controls="playlist" aria-expanded="false">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18M3 12h9M3 19h9"/><path d="M16 10l6 5-6 5z" fill="currentColor" stroke-width="1"/></svg>
+  </button>
+  <button id="mute" aria-label="音乐静音" title="音乐静音" aria-pressed="false">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h4l5-5v16l-5-5H3z"/><path class="wave" d="M16 8q4 4 0 8M19 5q6 7 0 14"/><path class="cross" d="M16 9l6 6m0-6-6 6"/></svg>
+  </button>
+  <button id="background" aria-label="后台播放" title="启用后台播放" aria-pressed="false">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 21H5q-2 0-2-2V5q0-2 2-2h9q2 0 2 2v1M8 6h3M20 17V8l3 2"/><ellipse cx="17" cy="18" rx="3" ry="2.5" fill="currentColor"/></svg>
+  </button>
+</header>
+<div id="playArea">
+<main id="screen">
+  <section id="home" aria-label="连连看 3">
+    <div id="art">
+      <img id="titleArt" alt="连连看 3">
+      <img id="credit" alt="原作署名">
+    </div>
+    <div id="menubar">
+      <button id="continue" hidden></button>
+      <div id="modes" role="group" aria-label="游戏模式">
+        <button data-mode="timed">计时挑战</button>
+        <button data-mode="casual">休闲模式</button>
+      </div>
+      <div id="difficulty" role="group" aria-label="选择难度开始游戏">
+        <button data-key="easy">简单</button>
+        <button data-key="normal">普通</button>
+        <button data-key="hard">困难</button>
+      </div>
+      <div class="nav">
+        <button id="scores">排行榜</button><button id="help">玩法说明</button><button id="settings">设置</button>
+      </div>
+    </div>
+  </section>
+  <section id="game" hidden aria-label="对局">
+    <div id="panel">
+      <div id="stats">
+        <div class="row">
+          <button id="choose" aria-label="切换模式和难度"><span></span><i></i></button>
+          <span id="stage"><span>第</span><b id="level"></b><span>关</span></span>
+          <strong id="rule"></strong>
+          <span id="points"><span>得分</span><b id="score"></b></span>
+        </div>
+        <div class="row">
+          <div id="meter"><div></div></div>
+          <span id="time"><b id="digits"></b><small id="extra"></small></span>
+        </div>
+      </div>
+      <div id="notice" role="status" aria-live="polite"></div>
+      <div id="field">
+        <div id="photo"></div>
+        <div id="well">
+          <div id="board" role="group" aria-label="连连看棋盘"></div>
+          <svg id="line" aria-hidden="true"><polyline/><polyline/><polyline/></svg>
+        </div>
+      </div>
+    </div>
+    <footer id="tools">
+      <button id="hint">提示 <b id="hints"></b></button>
+      <button id="mix">洗牌 <b id="lives"></b></button>
+      <button id="menu" aria-label="暂停并打开菜单"><i aria-hidden="true"></i>菜单</button>
+    </footer>
+  </section>
+</main>
+<div id="shade" hidden>
+  <section id="dialog" role="dialog" aria-labelledby="heading" tabindex="-1">
+    <div class="caption"><h1 id="heading"></h1><button id="dismiss" aria-label="关闭">×</button></div>
+    <div id="content"></div>
+  </section>
+</div>
+<div id="playlist" hidden>
+  <section id="musicPanel" role="dialog" aria-labelledby="listTitle">
+    <div class="caption"><h1 id="listTitle">播放列表</h1><button id="closeList" aria-label="关闭播放列表">×</button></div>
+    <div id="timeline">
+      <span id="elapsed">0:00</span>
+      <input id="seek" type="range" aria-label="歌曲进度" min="0" max="1" step="0.1" value="0" disabled>
+      <span id="duration">--:--</span>
+    </div>
+    <div class="options" id="playModes" role="group" aria-label="播放方式"></div>
+    <div id="tracks"></div>
+  </section>
+</div>
+</div>
+<script>
+__SYNTH_LIB__
+</script>
+<script>
+window.__SPESSA_PROC = __SPESSA_PROC__;
+</script>
+<script>
+window.ASSETS = __ASSETS__;
+window.__EDITION = __EDITION__;
+</script>
+__LZ_SCRIPT__
+<script>
+__CORE__
+</script>
+<script>
+__MUSIC__
+</script>
+<script>
+__RULES__
+</script>
+<script>
+__UI__
+</script>
+</body>
+</html>
