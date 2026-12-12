@@ -2,7 +2,12 @@
 
 《连连看3》是用 Visual Basic 6 开发的 Windows 游戏。本项目对照原程序和实际运行结果，用 JavaScript 重新实现了发牌、寻路、计分和消除后的牌面移动规则。两个网页版本均支持单人游戏，共有三种难度、11 个关卡。
 
-<a href="https://dwscdv3.com/play/llk3/modern.html" external>现代重制版</a> · <a href="https://dwscdv3.com/play/llk3/classic.html" external>忠实复刻版</a> · [GitHub 源码](https://github.com/Dwscdv3/llk3-web)
+- 现代重制版　<a href="https://dwscdv3.com/play/llk3/modern.html" external>标准版</a> · <a href="https://dwscdv3.com/play/llk3/modern.min.html" external>最小化版（有损压缩）</a>
+- 忠实复刻版　<a href="https://dwscdv3.com/play/llk3/classic.html" external>标准版</a> · <a href="https://dwscdv3.com/play/llk3/classic.min.html" external>最小化版（有损压缩）</a>
+
+最小化版使用 AVIF 压缩图像、AAC 压缩音效和波表采样，游戏规则与标准版相同。
+
+[GitHub 源码](https://github.com/Dwscdv3/llk3-web)
 
 ## 版本说明
 
