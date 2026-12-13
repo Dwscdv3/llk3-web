@@ -11,8 +11,12 @@ __CSS98__
 </style>
 <style>
   :root {
-    /* 对齐 98.css 的 silver，避免标题栏与菜单栏两种灰并排 */
+    /* 按对比.png 取色。右下外边覆盖右上、左下两个交角。 */
     --win-face: #c0c0c0;
+    --win-frame: inset -1px -1px black, inset 1px 1px #dfdfdf,
+                 inset -2px -2px var(--win-shadow), inset 2px 2px white;
+    --win-button: inset -1px -1px black, inset 1px 1px white,
+                  inset -2px -2px var(--win-shadow), inset 2px 2px #dfdfdf;
     --win-light: #ffffff;
     --win-shadow: #808080;
     --win-dark: #404040;
@@ -52,9 +56,9 @@ __CSS98__
   html.pan { overflow: auto; }
   html.pan body { overflow: visible; height: auto; }
   html.pan #wrap { height: auto; min-height: 100vh; justify-content: flex-start; align-items: flex-start; }
+  .window { background: var(--win-face); box-shadow: var(--win-frame); }
   #app {
-    /* 外框立体边（inset 2px 白/灰 + 1px 灰白/近黑）与 padding:3px 都由 98.css 的 .window 提供，
-       不要再覆盖 padding：内容与边框的间距与库保持默认一致 */
+    /* 保留 98.css 的窗口内边距 3px。 */
     transform-origin: center center;
     /* 拖窗的位移记在 relative 的 left/top 上，和下面 fit() 的 scale 分开算 */
     position: relative;
@@ -67,19 +71,25 @@ __CSS98__
     font-size: 12px;
     -webkit-font-smoothing: auto;
   }
-  /* 标题栏按 Win98 实测口径推翻 98.css 的 20px 版式（渐变仍由 .title-bar 提供）：
+  /* 标题栏按 Win98 实测口径推翻 98.css 的 20px 版式（按对比.png 的渐变起止位置取色）：
      蓝条连自身 padding 一起 18px 高，正好容下 16×16 的窗体图标（上下各 1px），
      ✕ 是 16×14，贴最右，距上/右/下各 2px。横向只留 2px：图标贴左、✕ 贴右。 */
   /* #helpWin（说明档窗口）与主窗共用同一套标题栏 / ✕，所以选择器一律带上它 */
   #app .title-bar, #helpWin .title-bar { height: 18px; padding: 0 2px; cursor: default; align-items: center; }
+  :is(#app, #helpWin) .title-bar {
+    background: linear-gradient(90deg, navy 18px, #1084d0 calc(100% - 18px));
+  }
+  :is(#app, #helpWin) .title-bar.inactive {
+    background: linear-gradient(90deg, grey 18px, #b5b5b5 calc(100% - 18px));
+  }
   /* 98.css 给标题文字留了 24px 右边距，是按三按钮窗口算的；单 ✕ 窗口不需要，只防撞 */
   #app .title-bar-text, #helpWin .title-bar-text {
-    font: bold 12px var(--font-ui); letter-spacing: 0;
+    font: 12px var(--font-ui); letter-spacing: 0;
     display: flex; align-items: center; height: 18px;
     margin-right: 6px; white-space: nowrap; overflow: hidden;
   }
-  #app .title-bar-text .ico, #helpWin .title-bar-text .ico { width: 16px; height: 16px; margin-right: 3px; -webkit-user-drag: none; }
-  /* 非激活标题栏：98.css 已给 .title-bar.inactive 灰渐变（#808080 → #B5B5B5），
+  #app .title-bar-text .ico, #helpWin .title-bar-text .ico { width: 16px; height: 16px; margin-right: 2px; image-rendering: pixelated; -webkit-user-drag: none; }
+  /* 非激活标题栏：沿用 .title-bar.inactive 灰渐变（#808080 → #B5B5B5），
      这里只补标题文字色 —— Win98 的 InactiveTitleText 是 #C0C0C0 */
   #app .title-bar.inactive .title-bar-text,
   #helpWin .title-bar.inactive .title-bar-text,
@@ -91,7 +101,7 @@ __CSS98__
   #helpWin .title-bar-controls button {
     border: none; padding: 0; margin: 0; flex: none;
     width: 16px; height: 14px; min-width: 16px; min-height: 14px;
-    background-color: var(--win-face);
+    background-color: var(--win-face); box-shadow: var(--win-button);
   }
   /* ===== 按下态：浮雕凹陷 + 内容右下移 1px（Win98 口径，98.css 漏了这一半）=====
      标题栏控制按钮按住时，浮雕框原地翻成凹陷、**里面的图标再整体挪一格**（USER32 画 DFCS_PUSHED
@@ -102,10 +112,10 @@ __CSS98__
      所以 :active 全部让位：下面两条把 98.css 挂在 :active 上的凹陷按回凸起 */
   :is(#app, #helpWin) button:active,
   :is(#app, #helpWin) button.press {
-    box-shadow: inset -1px -1px #fff, inset 1px 1px #0a0a0a, inset -2px -2px #dfdfdf, inset 2px 2px grey;
+    box-shadow: inset -1px -1px white, inset 1px 1px black, inset -2px -2px #dfdfdf, inset 2px 2px var(--win-shadow);
   }
   :is(#app, #helpWin) button:active:not(.press) {
-    box-shadow: inset -1px -1px #0a0a0a, inset 1px 1px #fff, inset -2px -2px grey, inset 2px 2px #dfdfdf;
+    box-shadow: var(--win-button);
   }
   /* 图标是按钮自己的 background-image，逐枚把 position 各加 1px
      （原值见 src/98.css 的 .title-bar-controls button[aria-label=…] 那几条，两处都改才对） */
@@ -126,7 +136,7 @@ __CSS98__
 
   /* 菜单栏：本体不加浮雕边框，也不画底部分隔线（与菜单下方的画布直接相接） */
   #menubar {
-    display: flex; background: var(--win-face);
+    display: flex; background: var(--win-face); color: black;
     font-size: 12px; user-select: none; position: relative; z-index: 20;
   }
   /* 菜单项左右内边距 6px（2026-12-11 按原版截图收窄，原来 9px 显得太松）；
@@ -141,82 +151,69 @@ __CSS98__
      看上去连成一条；早先四边都内缩 1px，两块浮雕之间就露出 2px 窗口灰（2026-12-11 用户报）。
      叠放：**右下的深色边压在左上的亮边上**（`box-shadow` 里先写的在上层），
      所以右上、左下两个交叉角取深色 —— Win98 就是这样（用户 2026-12-11 指出）。 */
-  #menubar > div:hover::before,
-  #menubar > div.open::before {
+  .title-bar.inactive + #menubar { color: var(--win-shadow); }
+  #menubar > div:is(:hover, .open, .kbsel)::before {
     content: ""; position: absolute; inset: 1px 0; pointer-events: none;
-    box-shadow: inset -1px -1px grey, inset 1px 1px #fff;
+    box-shadow: inset -1px -1px var(--win-shadow), inset 1px 1px #fff;
   }
-  /* 按下（菜单已展开）：浮雕反向成凹陷，内容整体右下移 1px。
+  /* 按下（Alt 选中或菜单已展开）：浮雕反向成凹陷，内容整体右下移 1px。
      位移靠 padding 四边互补（3/6 → 上4 右5 下2 左7），总宽高不变 → 项本身和下拉都不挪位置）。
      凹陷时是亮边在右下，所以叠放顺序反过来，让亮边压住左上那两条深边 */
-  #menubar > div.open {
+  #menubar > div:is(.open, .kbsel) {
     padding: 4px 5px 2px 7px;
     box-shadow: none;
   }
-  #menubar > div.open::before {
-    box-shadow: inset -1px -1px #fff, inset 1px 1px grey;
+  #menubar > div:is(.open, .kbsel)::before {
+    box-shadow: inset -1px -1px #fff, inset 1px 1px var(--win-shadow);
   }
-  /* 键盘焦点：Alt / ←→ 选到某一栏时套同一圈 1px 浮雕（展开时是 .open 的按下态，不再叠） */
-  #menubar > div.kbsel:not(.open)::before {
-    content: ""; position: absolute; inset: 1px 0; pointer-events: none;
-    box-shadow: inset -1px -1px grey, inset 1px 1px #fff;
-  }
-  /* 键盘选中的菜单项与鼠标悬停同一套配色（禁用项不参与、不会被选中）；
-     子菜单展开时父项也留着这份选中态（由 kbPaint 把祖先链一起挂上） */
-  .dropdown .item.kbsel, #sysmenu .item.kbsel { background: #000080; color: #fff; }
-  /* 访问键（下划线字母）：始终显示，菜单栏 / 下拉 / 系统菜单一律 */
+  /* 键盘选中的菜单项与鼠标悬停同色，子菜单展开时由 kbPaint 保持父项选中。 */
   #app .ak { text-decoration: underline; }
-  .dropdown {
-    display: none; position: absolute; left: 0; top: 100%;
-    min-width: 168px; background: var(--win-face);
-    /* 和窗口同样的浮雕边框：98.css .window 的四层 inset，另加外部投影。
-       padding 3px 与 .window 一致；去掉原来的 1px border 后总尺寸不变（6px = 2px border + 4px padding） */
-    padding: 3px; color: #000; z-index: 30;
-    box-shadow:
-      inset -1px -1px #0a0a0a, inset 1px 1px #dfdfdf,
-      inset -2px -2px grey, inset 2px 2px #fff,
-      2px 2px 3px rgba(0,0,0,.35);
+  .dropdown, .submenu, #sysmenu {
+    display: none; position: absolute; width: max-content;
+    padding: 3px; background: var(--win-face); box-shadow: var(--win-frame);
+    color: black; text-shadow: none;
   }
-  #menubar > div.open .dropdown { display: block; }
-  /* 菜单项是两列：左边标签（贴 padding-left 的图标槽），右边快捷键独立成列、右对齐。
-     右边距 = padding-right 17 + 面板 padding 3 = 20px：从菜单外沿到快捷键列（没有快捷键的行
-     就是到正文列）留 20px。**这段留白只能加在 item 上**，加在面板上会把 item 挤窄、
-     连带把子菜单箭头（::after，right:6px 相对 item）一起挪了 */
+  /* 上沿贴着按下的浮雕，覆盖菜单栏末行的灰底。 */
+  .dropdown { left: 0; top: calc(100% - 1px); z-index: 30; }
+  #menubar > div.open > .dropdown, .dropdown .sub.subopen > .submenu {
+    display: grid; grid-template-columns: max-content max-content;
+  }
+  /* 每一层按最长标签和最宽快捷键分列。实机游戏菜单正文 x=24，F12 x=140。
+     不支持 subgrid 的浏览器仍然按行右对齐。 */
   .dropdown .item, #sysmenu .item {
-    padding: 3px 17px 3px 20px; line-height: 14px; white-space: nowrap; position: relative;
-    display: flex; justify-content: space-between; gap: 18px;
+    padding: 3px 21px; line-height: 12px; white-space: nowrap; position: relative;
+    display: flex; justify-content: space-between;
   }
-  .dropdown .item .accel, #sysmenu .item .accel { text-align: right; }
-  /* Win32 的默认项（系统菜单的「关闭」）用粗体标出来 */
-  .dropdown .item.bold > .lbl, #sysmenu .item.bold > .lbl { font-weight: bold; }
-  .dropdown .item:hover, #sysmenu .item:hover { background: #000080; color: #fff; }
-  /* 禁用项：照 Win98 的做法 #808080 + 1px 白色浮雕阴影。原来只有 #808080，
-     12px 宋体抗锯齿后发闷，跟启用项的纯黑几乎分不出来 */
-  .dropdown .item.disabled, #sysmenu .item.disabled { color: #808080; text-shadow: 1px 1px 0 #fff; }
-  .dropdown .item.disabled:hover, #sysmenu .item.disabled:hover {
-    background: #000080; color: #808080; text-shadow: none;
+  .dropdown .item, .dropdown .sep { grid-column: 1 / -1; }
+  @supports (grid-template-columns: subgrid) {
+    .dropdown .item { display: grid; grid-template-columns: subgrid; }
   }
-  /* 禁用的项也会被键盘/鼠标选上（Win9x 里禁用项同样是合法的选择对象）：
-     选中时仍然是深蓝底、灰字，但那层「浮雕」（灰字上的 1px 白影）要去掉，否则蓝底上看着是错的 */
-  .dropdown .item.disabled.kbsel, #sysmenu .item.disabled.kbsel,
-  .dropdown .item.disabled.kbsel:hover, #sysmenu .item.disabled.kbsel:hover {
-    background: #000080; color: #808080; text-shadow: none;
+  :is(.dropdown, .submenu):has(> .item > .accel) > .item { padding-right: 19px; }
+  .dropdown .accel { margin-left: 8px; text-align: right; }
+  #sysmenu .item { padding: 3px 13px 3px 17px; gap: 18px; }
+  /* 默认命令的正文和 Alt+F4 一起加粗。 */
+  #sysmenu .item.bold { font-weight: bold; }
+  :is(.dropdown, #sysmenu) .item.disabled {
+    color: var(--win-shadow); text-shadow: 1px 1px white;
   }
-  .dropdown .item.disabled.kbsel .accel, #sysmenu .item.disabled.kbsel .accel { color: #808080; }
-  /* 分隔线：1px 灰 + 下面 1px 白（Win98 菜单的凹槽画法）。
-     上下留白不对称：上 3px、下 5px（用户 2026-12-11 口径，所有菜单的分隔线统一） */
-  .dropdown .sep, #sysmenu .sep { height: 1px; margin: 3px 2px 5px; background: #808080; box-shadow: 0 1px 0 #fff; }
-  /* 带子菜单的行不再单独加 padding-right：箭头占 6…10，正文留到 17 也不会碰到它，
-     右边距也就和其它行一样是 20 —— 用户要求「箭头位置不要变」 */
+  :is(.dropdown, #sysmenu) .item:is(.kbsel, :hover) {
+    background: var(--win-title); color: white; text-shadow: none;
+  }
+  /* 禁用项可以选中。蓝底上只留灰字，去掉白色浮雕。 */
+  :is(.dropdown, #sysmenu) .item.disabled:is(.kbsel, :hover) { color: var(--win-shadow); }
+  /* 分隔线共占 9px。计入面板内边距，两端离外沿 4px。 */
+  .dropdown .sep, #sysmenu .sep {
+    height: 1px; margin: 3px 1px 5px; background: var(--win-shadow); box-shadow: 0 1px white;
+  }
   /* 子菜单箭头：4x7 的 90/45/45 三角。默认是原版那种**方块矩阵 + shape-rendering=crispEdges**
      的台阶边 —— 屏幕上的倍数正好是整数（1x / 2x / 3x，且 dpr=1、2）时它才是真·像素锐利，
      这时绝不用抗锯齿（用户 2026-12-11 定：一倍时不能变糊）。
      倍数不是整数（浏览器缩放 110%/125%/175%、系统缩放 125%/150% 等，dpr 会带小数）时，
      1 个逻辑像素跨在半个设备像素上，台阶宽窄不匀，这时换矢量 path 让浏览器重新光栅化、
      边缘自带抗锯齿（<html> 挂 .ui-aa，由 ui.js 的 applyPixelScale() 判）。两种画法的几何、
-     颜色口径完全一样：4x7 @ right:6 / top:6、mask + background-color: currentColor，蓝底自动变白 */
+     颜色口径完全一样：4x7 @ right:6 / top:4、mask + background-color: currentColor，蓝底自动变白 */
   .dropdown .sub::after {
-    content: ""; position: absolute; right: 6px; top: 6px;
+    content: ""; position: absolute; right: 6px; top: 4px;
     width: 4px; height: 7px;
     background-color: currentColor;
     -webkit-mask: url("data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20width%3D%274%27%20height%3D%277%27%20shape-rendering%3D%27crispEdges%27%20fill%3D%27%23000%27%3E%3Crect%20x%3D%270%27%20y%3D%270%27%20width%3D%271%27%20height%3D%271%27%2F%3E%3Crect%20x%3D%270%27%20y%3D%271%27%20width%3D%271%27%20height%3D%271%27%2F%3E%3Crect%20x%3D%271%27%20y%3D%271%27%20width%3D%271%27%20height%3D%271%27%2F%3E%3Crect%20x%3D%270%27%20y%3D%272%27%20width%3D%271%27%20height%3D%271%27%2F%3E%3Crect%20x%3D%271%27%20y%3D%272%27%20width%3D%271%27%20height%3D%271%27%2F%3E%3Crect%20x%3D%272%27%20y%3D%272%27%20width%3D%271%27%20height%3D%271%27%2F%3E%3Crect%20x%3D%270%27%20y%3D%273%27%20width%3D%271%27%20height%3D%271%27%2F%3E%3Crect%20x%3D%271%27%20y%3D%273%27%20width%3D%271%27%20height%3D%271%27%2F%3E%3Crect%20x%3D%272%27%20y%3D%273%27%20width%3D%271%27%20height%3D%271%27%2F%3E%3Crect%20x%3D%273%27%20y%3D%273%27%20width%3D%271%27%20height%3D%271%27%2F%3E%3Crect%20x%3D%270%27%20y%3D%274%27%20width%3D%271%27%20height%3D%271%27%2F%3E%3Crect%20x%3D%271%27%20y%3D%274%27%20width%3D%271%27%20height%3D%271%27%2F%3E%3Crect%20x%3D%272%27%20y%3D%274%27%20width%3D%271%27%20height%3D%271%27%2F%3E%3Crect%20x%3D%270%27%20y%3D%275%27%20width%3D%271%27%20height%3D%271%27%2F%3E%3Crect%20x%3D%271%27%20y%3D%275%27%20width%3D%271%27%20height%3D%271%27%2F%3E%3Crect%20x%3D%270%27%20y%3D%276%27%20width%3D%271%27%20height%3D%271%27%2F%3E%3C%2Fsvg%3E") no-repeat;
@@ -227,43 +224,25 @@ __CSS98__
     -webkit-mask: url("data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20width%3D%274%27%20height%3D%277%27%3E%3Cpath%20d%3D%27M0%200L4%203.5L0%207Z%27%20fill%3D%27%23000%27%2F%3E%3C%2Fsvg%3E") no-repeat;
     mask: url("data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20width%3D%274%27%20height%3D%277%27%3E%3Cpath%20d%3D%27M0%200L4%203.5L0%207Z%27%20fill%3D%27%23000%27%2F%3E%3C%2Fsvg%3E") no-repeat;
   }
-  .dropdown .sub .submenu { display: none; position: absolute; left: 100%; top: -3px;
-    min-width: 150px; background: var(--win-face); padding: 3px;
-    /* 与一级下拉同款浮雕边框（也同窗口）。显式黑色，否则会从禁用的一级项继承成灰 */
-    color: #000;
-    box-shadow:
-      inset -1px -1px #0a0a0a, inset 1px 1px #dfdfdf,
-      inset -2px -2px grey, inset 2px 2px #fff,
-      2px 2px 3px rgba(0,0,0,.35); }
-  /* 二级菜单：悬停 400ms 或点击才展开（不再一碰就弹） */
-  .dropdown .sub.subopen > .submenu { display: block; }
+  /* 悬停 400ms 或点击展开，绝对定位以免撑宽父菜单。 */
+  .dropdown .sub .submenu { left: 100%; top: -3px; z-index: 1; }
   /* 勾选：Win98 的对号是那枚 7×7 像素图（98.css 里 checkbox 的勾），不是字体里的「✓」。
      用遮罩上色，勾的颜色跟着 currentColor 走 —— 悬浮成蓝底时自动变白 */
   .dropdown .item .check, #sysmenu .item .check {
-    position: absolute; left: 6px; top: 6px; width: 7px; height: 7px; background-color: transparent;
+    position: absolute; left: 6px; top: 5px; width: 7px; height: 7px; background-color: transparent;
     -webkit-mask: url("data:image/svg+xml;charset=utf-8,%3Csvg width='7' height='7' fill='none' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath fill-rule='evenodd' clip-rule='evenodd' d='M7 0H6v1H5v1H4v1H3v1H2V3H1V2H0v3h1v1h1v1h1V6h1V5h1V4h1V3h1V0z' fill='%23000'/%3E%3C/svg%3E") no-repeat;
     mask: url("data:image/svg+xml;charset=utf-8,%3Csvg width='7' height='7' fill='none' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath fill-rule='evenodd' clip-rule='evenodd' d='M7 0H6v1H5v1H4v1H3v1H2V3H1V2H0v3h1v1h1v1h1V6h1V5h1V4h1V3h1V0z' fill='%23000'/%3E%3C/svg%3E") no-repeat;
   }
   .dropdown .item .check.on, #sysmenu .item .check.on { background-color: currentColor; }
-  /* 菜单项左槽里的图标：系统菜单「关闭」的叉号（98.css 标题栏关闭按钮那枚 8×7 像素图） */
-  .dropdown .item .glyph, #sysmenu .item .glyph {
-    position: absolute; left: 6px; top: 6px; width: 8px; height: 7px; background-color: currentColor;
-    -webkit-mask: url("data:image/svg+xml;charset=utf-8,%3Csvg width='8' height='7' fill='none' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath fill-rule='evenodd' clip-rule='evenodd' d='M0 0h2v1h1v1h2V1h1V0h2v1H7v1H6v1H5v1h1v1h1v1h1v1H6V6H5V5H3v1H2v1H0V6h1V5h1V4h1V3H2V2H1V1H0V0z' fill='%23000'/%3E%3C/svg%3E") no-repeat;
-    mask: url("data:image/svg+xml;charset=utf-8,%3Csvg width='8' height='7' fill='none' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath fill-rule='evenodd' clip-rule='evenodd' d='M0 0h2v1h1v1h2V1h1V0h2v1H7v1H6v1H5v1h1v1h1v1h1v1H6V6H5V5H3v1H2v1H0V6h1V5h1V4h1V3H2V2H1V1H0V0z' fill='%23000'/%3E%3C/svg%3E") no-repeat;
+  /* 系统菜单的关闭叉是 9×9，标题栏按钮仍用 98.css 的 8×7。 */
+  #sysmenu .glyph.close {
+    position: absolute; left: 5px; top: 4px; width: 9px; height: 9px; background: currentColor;
+    --cross: url("data:image/svg+xml,%3Csvg width='9' height='9' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M0 0h2v1h1v1h1v1h1V2h1V1h1V0h2v2H8v1H7v1H6v1h1v1h1v1h1v2H7V8H6V7H5V6H4v1H3v1H2v1H0V7h1V6h1V5h1V4H2V3H1V2H0z'/%3E%3C/svg%3E");
+    -webkit-mask: var(--cross) no-repeat; mask: var(--cross) no-repeat;
   }
 
-  /* 窗口系统菜单（Alt+空格 / 右键标题栏 / 点标题栏图标）：外壳与下拉菜单同一套浮雕边，
-     内容由 ui.js 按窗口类型生成（主窗：移动 / 分隔线 / 关闭；模态框没有分隔线） */
-  #sysmenu {
-    display: none; position: absolute; left: 2px; top: 2px;
-    /* 比内容略宽：右边要留出「关闭(C) / Alt+F4」两列之间的空档，不挤在一起 */
-    min-width: 148px; background: var(--win-face); padding: 3px;
-    color: #000; z-index: 60;
-    box-shadow:
-      inset -1px -1px #0a0a0a, inset 1px 1px #dfdfdf,
-      inset -2px -2px grey, inset 2px 2px #fff,
-      2px 2px 3px rgba(0,0,0,.35);
-  }
+  /* 窗口系统菜单（Alt+空格 / 右键标题栏 / 点标题栏图标）。主窗含分隔线，模态框没有。 */
+  #sysmenu { left: 2px; top: 2px; min-width: 161px; z-index: 60; }
   #sysmenu.on { display: block; }
 
   /* 菜单滑出：一级往下、子菜单往右、系统菜单往右下。做法是「整块按自身尺寸平移 + 同一进度在

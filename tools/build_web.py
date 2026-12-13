@@ -790,7 +790,11 @@ def build(out_dir=None):
     # 标题页底部那行 CHEN PROGRAM STUDY 的叠加层（黑底抠成透明，见 tools/make_title_line.py）
     cps = Image.open(os.path.join(IMG, 'ui', 'title_cps_line.png')).convert('RGBA')
     ico = Image.open(os.path.join(IMG, 'kawai.ico')).convert('RGBA')
-    ico = ico.resize((16, 16), Image.LANCZOS)
+    # 32×32 的 8 位图标和单色 AND 掩码分别缩放。每块取右下角的颜色，
+    # 四点全透明时才透出标题栏。对比.png 中未激活窗口的 256 点均吻合。
+    mask = ico.getchannel('A').resize((16, 16), Image.Resampling.BOX)
+    ico = ico.convert('RGB').resize((16, 16), Image.Resampling.NEAREST)
+    ico.putalpha(mask.point(lambda value: 255 if value else 0))
     # 消息框的感叹号图标：Win98 原版 msg_warning（32×32，256 色，自带透明）
     # 原版所有 rtcMsgBox 都用 vbExclamation（0x30），所以只需要这一张
     dlg_warn = Image.open(os.path.join(ROOT, 'web', 'src', 'icons', 'msg_warning.png')).convert('RGBA')

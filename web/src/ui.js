@@ -954,7 +954,7 @@
       bindDrag(bar, dlg, dlgOff, viewBounds, function () { return SCALE; });   // 模态框能拖出主窗（只受视口限制）
       bar.addEventListener('contextmenu', function (e) {
         e.preventDefault(); e.stopPropagation();
-        openSysMenu('dlg', e.clientX, e.clientY);
+        openSysMenu('dlg', e.clientX, e.clientY, 'context');
       });
     }
     var els = dlg.querySelectorAll('.dlg-btns button');
@@ -1255,7 +1255,14 @@
 
   // 系统菜单：主窗三行（移动 / 分隔线 / 关闭），模态框两行（移动 / 关闭，没有分隔线）
   // 位置：右键跟鼠标点、Alt+空格挂标题栏左端、点图标挂标题栏下沿（anim='down' 只往下滑）
-  function openSysMenu(owner, px, py, anim) {
+  // 右键可重新定位上次的右键菜单。菜单栏及图标入口在跟踪时则保留原选择。
+  function openSysMenu(owner, px, py, source) {
+    if (source === 'context') {
+      if (sysMenu.classList.contains('on')) {
+        if (sysMenu.dataset.source !== 'context') return;
+      } else if (kb.bar || document.querySelector('#menubar > div.open')) return;
+    }
+    sysMenu.dataset.source = source;
     closeMenus();
     var isApp = owner === 'app';
     var items = [{ label: '移动(&M)', act: function (e) {
@@ -1263,7 +1270,7 @@
       else startMoveMode(dlg, dlgOff, viewBounds, function () { return SCALE; }, e.clientX, e.clientY);
     } }];
     if (isApp) items.push({ sep: true });
-    // 关闭是 Win32 的默认项：粗体、左边一个叉号、右边 Alt+F4
+    // 本作主窗和对话框均无最大化项，两个入口都以关闭为默认项。
     items.push({ label: '关闭(&C)', accel: 'Alt+F4', bold: true, glyph: 'close',
                  act: isApp ? closeWindow : activateLast });
     sysMenu.innerHTML = '';
@@ -1279,18 +1286,16 @@
     if (y + h > ah - 2) y = ah - 2 - h;
     sysMenu.style.left = Math.max(2, x) + 'px';
     sysMenu.style.top = Math.max(2, y) + 'px';
-    slideShow(sysMenu, anim === 'down' ? 'down' : 'diag');   // 先定位再滑出，窗口才是钉住的
+    slideShow(sysMenu, source === 'icon' ? 'down' : 'diag');   // 先定位再滑出，窗口才是钉住的
   }
 
-  // 点标题栏左上图标 = 键盘走到系统菜单那一格按 Enter：同一位置（图标左沿、标题栏下沿）、
+  // 点标题栏左上图标 = 键盘走到系统菜单那一格按 Enter：同一位置（标题栏左下角）、
   // 同一弹出方向（'down'，只往下滑）。鼠标与键盘共用这一个入口，免得两边漂。
   function openSysMenuAtIcon(owner) {
     var win = owner === 'dlg' ? dlg : appEl;
     var bar = win.querySelector('.title-bar'); if (!bar) return;
-    var icoEl = bar.querySelector('.ico');
     var br = bar.getBoundingClientRect();
-    var r = (icoEl || bar).getBoundingClientRect();
-    openSysMenu(owner, r.left, br.bottom + 1, 'down');
+    openSysMenu(owner, br.left, br.bottom, 'icon');
   }
 
   // Alt+空格：给「最上面那个窗口」开系统菜单 —— 模态框开着就给它，否则给主窗。
@@ -1300,7 +1305,7 @@
     var bar = (isDlg ? dlg : appEl).querySelector('.title-bar');
     if (!bar) return;
     var r = bar.getBoundingClientRect();
-    openSysMenu(isDlg ? 'dlg' : 'app', r.left + 1, r.bottom);
+    openSysMenu(isDlg ? 'dlg' : 'app', r.left, r.bottom, 'keyboard');
   }
 
   // ---------- 菜单 ----------
@@ -1420,11 +1425,13 @@
       };
       bar.appendChild(top);
     });
-    // 菜单栏以外的按下就收菜单（原来是 document click；跟「按下即展开」配合改成 pointerdown）
+    // 只排除实际按钮和弹出层。菜单栏剩余的空白也属于菜单外。
     document.addEventListener('pointerdown', function (e) {
       var t = e.target;
       if (!t || !t.closest) return;
-      if (t.closest('#menubar, .dropdown, #sysmenu')) return;
+      // 标题栏右键由 contextmenu 判断入口，这里不能提前清空菜单状态。
+      if (e.button === 2 && t.closest('#app .title-bar')) return;
+      if (t.closest('#menubar > div, #sysmenu')) return;
       closeMenus();
     }, true);
     // 按住菜单栏 → 拖到菜单项上 → 松手即激活（等同点击）。
@@ -1441,7 +1448,7 @@
         it.dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: e.clientX, clientY: e.clientY }));
         return;
       }
-      if (t.closest('#menubar')) return;                  // 手还在菜单栏上：菜单留着
+      if (t.closest('#menubar > div')) return;            // 手还在菜单按钮上：菜单留着
       closeMenus();                                       // 拖到菜单外松手：取消
     }, true);
     // 鼠标悬停接管键盘高亮：不然 ↑↓ 选中的那一项和鼠标指着的项会同时顶着蓝底。
@@ -2473,13 +2480,13 @@
 
   // 主窗标题栏：按住拖动 + 右键弹系统菜单。
   // 顺带补 Win98 的另一个入口：单左键点标题栏图标也会开系统菜单 —— 菜单挂标题栏下沿、
-  // 与图标左对齐，滑出方向传 down（只往下滑，不往右下斜）
+  // 与标题栏左对齐，滑出方向传 down（只往下滑，不往右下斜）
   var mainBar = appEl.querySelector('.title-bar');
   if (mainBar) {
     bindDrag(mainBar, appEl, appOff, viewBounds, function () { return 1; });
     mainBar.addEventListener('contextmenu', function (e) {
       e.preventDefault(); e.stopPropagation();
-      openSysMenu('app', e.clientX, e.clientY);
+      openSysMenu('app', e.clientX, e.clientY, 'context');
     });
   }
   if (ico) ico.addEventListener('click', function (e) {
